@@ -5,6 +5,9 @@ use std::env;
 use std::path::PathBuf;
 
 fn main() {
+    println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=include_wasm32");
+    println!("cargo:rerun-if-changed=vendor");
     let manifest_dir =
         PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let vendor = manifest_dir.join("vendor");
@@ -94,6 +97,13 @@ fn setup_build(build: &mut cc::Build, include_dir: &PathBuf) {
             {
                 build.debug(false);
             }
+        }
+        // wasm32-unknown-unknown has no C library. `include_wasm32` declares
+        // the functions of one libwebp calls (the heap, memory and strings,
+        // logarithms and powers, `qsort`, `bsearch`), and the module that links the archive
+        // defines them.
+        "wasm32" if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("unknown") => {
+            build.flag("-isystem").flag("include_wasm32");
         }
         _ => {}
     };
